@@ -1004,6 +1004,56 @@ class LeRobotDataset(torch.utils.data.Dataset):
         obj.video_backend = video_backend if video_backend is not None else get_safe_default_codec()
         return obj
 
+    @classmethod
+    def create_from_existing(
+        cls,
+        source_dataset: "LeRobotDataset",
+        new_repo_id: str,
+        root: str | Path | None = None,
+        tolerance_s: float = 1e-4,
+        image_writer_processes: int = 0,
+        image_writer_threads: int = 0,
+        video_backend: str | None = None,
+    ) -> "LeRobotDataset":
+        """Create a new empty LeRobot Dataset by copying metadata from an existing dataset.
+        
+        This is useful when you want to save new episodes (e.g., online rollouts) to a separate
+        dataset while preserving the same structure (features, fps, robot_type, etc.) as the
+        source dataset.
+        
+        Args:
+            source_dataset: The existing LeRobotDataset to copy metadata from.
+            new_repo_id: Repository ID for the new dataset.
+            root: Optional root directory for the new dataset. If None, uses default location.
+            tolerance_s: Tolerance in seconds for timestamp validation.
+            image_writer_processes: Number of processes for async image writing.
+            image_writer_threads: Number of threads for async image writing.
+            video_backend: Video backend to use for encoding/decoding.
+            
+        Returns:
+            A new empty LeRobotDataset with the same metadata as the source.
+        """
+        # Extract metadata from source dataset (excluding DEFAULT_FEATURES which will be added automatically)
+        source_features = {
+            k: v for k, v in source_dataset.features.items() 
+            if k not in DEFAULT_FEATURES
+        }
+        
+        use_videos = len(source_dataset.meta.video_keys) > 0
+        
+        return cls.create(
+            repo_id=new_repo_id,
+            fps=source_dataset.fps,
+            features=source_features,
+            root=root,
+            robot_type=source_dataset.meta.robot_type,
+            use_videos=use_videos,
+            tolerance_s=tolerance_s,
+            image_writer_processes=image_writer_processes,
+            image_writer_threads=image_writer_threads,
+            video_backend=video_backend,
+        )
+
 
 class MultiLeRobotDataset(torch.utils.data.Dataset):
     """A dataset consisting of multiple underlying `LeRobotDataset`s.
